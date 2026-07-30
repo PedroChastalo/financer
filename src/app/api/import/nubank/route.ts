@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { parseWithLLM } from "@/lib/import/llm-parser";
 import { parseNubankText } from "@/lib/import/nubank-parser";
+import { rateLimit } from "@/lib/rate-limit";
 import { type NextRequest, NextResponse } from "next/server";
 // @ts-expect-error pdf-parse v1 has no types
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
@@ -10,6 +11,15 @@ export async function POST(request: NextRequest) {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+    }
+
+    // sec: limita importações (chamam o Gemini, que é pago por token).
+    const rl = rateLimit(`import:${session.user.id}`, 15, 60 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Muitas importações em pouco tempo. Tente novamente mais tarde." },
+        { status: 429 },
+      );
     }
 
     const formData = await request.formData();
