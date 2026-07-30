@@ -46,6 +46,17 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const validatedData = createRecurringSchema.parse(body);
 
+    // sec-01 (IDOR): a conta tem que ser do usuário.
+    const account = await prisma.financeAccount.findFirst({
+      where: { id: validatedData.accountId, userId: session.user.id },
+    });
+    if (!account) {
+      return NextResponse.json(
+        { error: "Conta não encontrada" },
+        { status: 404 },
+      );
+    }
+
     const recurring = await prisma.recurringTransaction.create({
       data: {
         ...validatedData,
