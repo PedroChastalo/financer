@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { serializeMoney } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 
 const createGoalSchema = z.object({
@@ -39,7 +40,9 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(goals);
+    return NextResponse.json(
+      goals.map((g) => serializeMoney(g, ["targetAmount", "currentAmount"])),
+    );
   } catch (error) {
     console.error("Erro ao buscar metas:", error);
     return NextResponse.json(
@@ -74,7 +77,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: "Dados inválidos", details: error },
+        { error: "Dados inválidos", details: error.issues },
         { status: 400 },
       );
     }

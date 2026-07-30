@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { balanceDelta } from "@/lib/balance";
-import { splitInstallments, sum } from "@/lib/money";
+import { addMonths } from "@/lib/date";
+import { serializeMoney, splitInstallments, sum } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -13,8 +14,8 @@ const createTransactionSchema = z.object({
   category: z.string().min(1),
   date: z.string().datetime(),
   status: z.enum(["PENDING", "COMPLETED", "CANCELLED"]).default("COMPLETED"),
-  installments: z.number().positive().optional(),
-  currentInstallment: z.number().positive().optional(),
+  installments: z.number().int().positive().optional(),
+  currentInstallment: z.number().int().positive().optional(),
   notes: z.string().optional(),
 });
 
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
     ]);
 
     return NextResponse.json({
-      data: transactions,
+      data: transactions.map((t) => serializeMoney(t, ["amount"])),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     });
   } catch (error) {
@@ -122,8 +123,7 @@ export async function POST(request: NextRequest) {
     const transactions = await prisma.$transaction(async (tx) => {
       const created = [];
       for (let i = 0; i < totalInstallments; i++) {
-        const installmentDate = new Date(baseDate);
-        installmentDate.setMonth(installmentDate.getMonth() + i);
+        const installmentDate = addMonths(baseDate, i);
 
         const row = await tx.transaction.create({
           data: {

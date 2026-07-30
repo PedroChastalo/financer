@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { sumMoney } from "@/lib/money";
+import { serializeMoney, sumMoney } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -64,7 +64,9 @@ export async function GET(request: NextRequest) {
       }),
     );
 
-    return NextResponse.json(enriched);
+    return NextResponse.json(
+      enriched.map((b) => serializeMoney(b, ["limit"])),
+    );
   } catch (error) {
     console.error("Erro ao buscar orçamentos:", error);
     return NextResponse.json(

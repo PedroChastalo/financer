@@ -65,8 +65,9 @@ export function sum(values: readonly Money[]): number {
 export function splitInstallments(total: Money, n: number): number[] {
   if (!Number.isInteger(n) || n <= 1) return [round2(total)];
   const totalCents = toCents(total);
-  const base = Math.trunc(totalCents / n);
-  const remainder = totalCents - base * n; // 0..n-1, sempre >= 0 para totalCents >= 0
+  // Math.floor (não trunc) para a soma bater também com totais negativos.
+  const base = Math.floor(totalCents / n);
+  const remainder = totalCents - base * n; // 0..n-1
   return Array.from({ length: n }, (_, i) => fromCents(base + (i < remainder ? 1 : 0)));
 }
 
@@ -78,4 +79,23 @@ export function percent(part: Money, whole: Money): number {
   const w = toNumber(whole);
   if (w <= 0) return 0;
   return Math.round((toNumber(part) / w) * 100);
+}
+
+/**
+ * Serializa campos monetários (Prisma.Decimal) de um registro para `number`,
+ * na FRONTEIRA da API (core-01). Sem isso, `NextResponse.json` serializa Decimal
+ * como string e o client re-soma `"0"+"10.5"` → NaN.
+ */
+export function serializeMoney<T extends Record<string, unknown>>(
+  row: T,
+  fields: readonly (keyof T)[],
+): T {
+  const out: Record<string, unknown> = { ...row };
+  for (const f of fields) {
+    const key = f as string;
+    if (out[key] !== null && out[key] !== undefined) {
+      out[key] = toNumber(out[key] as Money);
+    }
+  }
+  return out as T;
 }

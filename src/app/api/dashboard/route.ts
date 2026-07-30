@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { percent, sumMoney } from "@/lib/money";
+import { percent, serializeMoney, sumMoney } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { type NextRequest, NextResponse } from "next/server";
 
@@ -30,14 +30,16 @@ export async function GET(request: NextRequest) {
 
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    // fim de mês EXCLUSIVO (1º do mês seguinte, 00:00): com `lt`, inclui qualquer
+    // horário do último dia. Antes: `day 0` às 00:00 excluía o próprio dia 31.
+    const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
     const transactions = await prisma.transaction.findMany({
       where: {
         userId,
         date: {
           gte: startOfMonth,
-          lte: endOfMonth,
+          lt: startOfNextMonth,
         },
       },
       orderBy: {
@@ -119,10 +121,11 @@ export async function GET(request: NextRequest) {
         totalBudgetLimit,
         totalBudgetSpent,
       },
-      transactions,
-      accounts,
-      goals,
-      budgets,
+      // core-01: serializa Decimal→number na fronteira (senão o client soma string → NaN).
+      transactions: transactions.map((t) => serializeMoney(t, ["amount"])),
+      accounts: accounts.map((a) => serializeMoney(a, ["balance", "creditLimit"])),
+      goals: goals.map((g) => serializeMoney(g, ["targetAmount", "currentAmount"])),
+      budgets: budgets.map((b) => serializeMoney(b, ["limit", "spent"])),
     });
   } catch (error) {
     console.error("Erro ao buscar dados do dashboard:", error);

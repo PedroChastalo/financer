@@ -1,5 +1,5 @@
 import { auth } from "@/lib/auth";
-import { round2, sumMoney } from "@/lib/money";
+import { round2, serializeMoney, sumMoney } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -64,6 +64,8 @@ export async function GET(request: NextRequest) {
             closingDay,
           );
         }
+        // inclui o dia inteiro do fechamento (antes parava às 00:00 e perdia o dia).
+        periodEnd.setHours(23, 59, 59, 999);
 
         const txs = await prisma.transaction.findMany({
           where: {
@@ -85,7 +87,9 @@ export async function GET(request: NextRequest) {
       }),
     );
 
-    return NextResponse.json(enriched);
+    return NextResponse.json(
+      enriched.map((a) => serializeMoney(a, ["balance", "creditLimit"])),
+    );
   } catch (error) {
     console.error("Erro ao buscar contas:", error);
     return NextResponse.json(

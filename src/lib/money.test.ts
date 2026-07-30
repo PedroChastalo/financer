@@ -4,6 +4,7 @@ import {
   fromCents,
   percent,
   round2,
+  serializeMoney,
   splitInstallments,
   sum,
   sumMoney,
@@ -114,6 +115,33 @@ describe("splitInstallments (core-03)", () => {
   it("n <= 1 devolve o valor cheio", () => {
     expect(splitInstallments(100, 1)).toEqual([100]);
     expect(splitInstallments(D("99.99"), 0)).toEqual([99.99]);
+  });
+});
+
+describe("serializeMoney (fronteira da API)", () => {
+  it("converte os campos Decimal indicados para number", () => {
+    const row = {
+      id: "x",
+      amount: D("10.50"),
+      description: "café",
+      balance: D("1000.00"),
+    };
+    const out = serializeMoney(row, ["amount", "balance"]);
+    expect(out.amount).toBe(10.5);
+    expect(out.balance).toBe(1000);
+    expect(typeof out.amount).toBe("number");
+    // campos não-monetários intactos
+    expect(out.description).toBe("café");
+    expect(out.id).toBe("x");
+  });
+
+  it("preserva null/undefined (nullability)", () => {
+    const out = serializeMoney(
+      { creditLimit: null, closingDay: undefined },
+      ["creditLimit", "closingDay"],
+    );
+    expect(out.creditLimit).toBeNull();
+    expect(out.closingDay).toBeUndefined();
   });
 });
 
