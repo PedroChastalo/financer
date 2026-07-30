@@ -61,6 +61,12 @@ next-env.d.ts
 logs/
 *.log
 
+# docs
+/docs
+
+# arquitetura interna / notas de agentes (não versionar)
+/.docs
+
 # cache
 .cache/
 .turbo/
