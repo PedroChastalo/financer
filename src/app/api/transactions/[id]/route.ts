@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { balanceDelta } from "@/lib/balance";
 import { prisma } from "@/lib/prisma";
 
 const updateTransactionSchema = z.object({
@@ -83,6 +84,7 @@ export async function PATCH(
         id,
         userId: session.user.id,
       },
+      include: { account: { select: { type: true } } },
     });
 
     if (!transaction) {
@@ -92,59 +94,76 @@ export async function PATCH(
       );
     }
 
-    if (validatedData.amount && validatedData.amount !== transaction.amount) {
-      const oldBalanceChange =
-        transaction.type === "INCOME"
-          ? -transaction.amount
-          : transaction.amount;
-
-      await prisma.financeAccount.update({
-        where: { id: transaction.accountId },
-        data: {
-          balance: {
-            increment: oldBalanceChange,
-          },
-        },
+    // core-05 / sec-01 (IDOR): se troca de conta, a conta destino tem que ser do usuário
+    let targetAccountType = transaction.account.type;
+    const targetAccountId = validatedData.accountId ?? transaction.accountId;
+    if (
+      validatedData.accountId &&
+      validatedData.accountId !== transaction.accountId
+    ) {
+      const dest = await prisma.financeAccount.findFirst({
+        where: { id: validatedData.accountId, userId: session.user.id },
+        select: { type: true },
       });
-
-      const newBalanceChange =
-        (validatedData.type || transaction.type) === "INCOME"
-          ? validatedData.amount
-          : -validatedData.amount;
-
-      await prisma.financeAccount.update({
-        where: { id: validatedData.accountId || transaction.accountId },
-        data: {
-          balance: {
-            increment: newBalanceChange,
-          },
-        },
-      });
+      if (!dest) {
+        return NextResponse.json(
+          { error: "Conta não encontrada" },
+          { status: 404 },
+        );
+      }
+      targetAccountType = dest.type;
     }
 
-    const updatedTransaction = await prisma.transaction.update({
-      where: { id },
-      data: {
-        ...validatedData,
-        ...(validatedData.date && { date: new Date(validatedData.date) }),
-      },
-      include: {
-        account: {
-          select: {
-            id: true,
-            name: true,
-            type: true,
-            color: true,
+    const newType = validatedData.type ?? transaction.type;
+    const newAmount = validatedData.amount ?? transaction.amount;
+    const balanceAffected =
+      validatedData.amount !== undefined ||
+      validatedData.type !== undefined ||
+      validatedData.accountId !== undefined;
+
+    // core-02: reverte o efeito antigo e aplica o novo de forma ATÔMICA,
+    // respeitando CREDIT_CARD via balanceDelta (que retorna 0 para cartão).
+    const updatedTransaction = await prisma.$transaction(async (tx) => {
+      if (balanceAffected) {
+        const oldDelta = balanceDelta(
+          transaction.account.type,
+          transaction.type,
+          transaction.amount,
+        );
+        if (oldDelta !== 0) {
+          await tx.financeAccount.update({
+            where: { id: transaction.accountId },
+            data: { balance: { increment: -oldDelta } },
+          });
+        }
+        const newDelta = balanceDelta(targetAccountType, newType, newAmount);
+        if (newDelta !== 0) {
+          await tx.financeAccount.update({
+            where: { id: targetAccountId },
+            data: { balance: { increment: newDelta } },
+          });
+        }
+      }
+
+      return tx.transaction.update({
+        where: { id },
+        data: {
+          ...validatedData,
+          ...(validatedData.date && { date: new Date(validatedData.date) }),
+        },
+        include: {
+          account: {
+            select: { id: true, name: true, type: true, color: true },
           },
         },
-      },
+      });
     });
 
     return NextResponse.json(updatedTransaction);
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: "Dados inválidos", details: error },
+        { error: "Dados inválidos", details: error.issues },
         { status: 400 },
       );
     }
@@ -175,6 +194,7 @@ export async function DELETE(
         id,
         userId: session.user.id,
       },
+      include: { account: { select: { type: true } } },
     });
 
     if (!transaction) {
@@ -184,20 +204,21 @@ export async function DELETE(
       );
     }
 
-    const balanceChange =
-      transaction.type === "INCOME" ? -transaction.amount : transaction.amount;
+    // core-05: reverte o efeito no saldo respeitando CREDIT_CARD; core-02: atômico.
+    const delta = balanceDelta(
+      transaction.account.type,
+      transaction.type,
+      transaction.amount,
+    );
 
-    await prisma.financeAccount.update({
-      where: { id: transaction.accountId },
-      data: {
-        balance: {
-          increment: balanceChange,
-        },
-      },
-    });
-
-    await prisma.transaction.delete({
-      where: { id },
+    await prisma.$transaction(async (tx) => {
+      if (delta !== 0) {
+        await tx.financeAccount.update({
+          where: { id: transaction.accountId },
+          data: { balance: { increment: -delta } },
+        });
+      }
+      await tx.transaction.delete({ where: { id } });
     });
 
     return NextResponse.json({ message: "Transação deletada com sucesso" });

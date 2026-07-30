@@ -1,6 +1,7 @@
-import { type NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { percent, sumMoney } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
+import { type NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,6 +13,9 @@ export async function GET(request: NextRequest) {
 
     const userId = session.user.id;
 
+    // core-04: recorrência NÃO é mais processada aqui (GET é só leitura).
+    // Ela roda via POST /api/recurring/process (cron protegido, idempotente).
+
     const accounts = await prisma.financeAccount.findMany({
       where: {
         userId,
@@ -19,9 +23,9 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    const totalBalance = accounts.reduce(
-      (sum, account) => sum + account.balance,
-      0,
+    const totalBalance = sumMoney(
+      accounts.filter((acc) => acc.type !== "CREDIT_CARD"),
+      (acc) => acc.balance,
     );
 
     const now = new Date();
@@ -42,13 +46,15 @@ export async function GET(request: NextRequest) {
       take: 10,
     });
 
-    const totalExpense = transactions
-      .filter((t) => t.type === "EXPENSE")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const totalExpense = sumMoney(
+      transactions.filter((t) => t.type === "EXPENSE"),
+      (t) => t.amount,
+    );
 
-    const totalIncome = transactions
-      .filter((t) => t.type === "INCOME")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const totalIncome = sumMoney(
+      transactions.filter((t) => t.type === "INCOME"),
+      (t) => t.amount,
+    );
 
     const startOfLastWeek = new Date(now);
     startOfLastWeek.setDate(now.getDate() - 7);
@@ -63,13 +69,15 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    const revenueLastWeek = lastWeekTransactions
-      .filter((t) => t.type === "INCOME")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const revenueLastWeek = sumMoney(
+      lastWeekTransactions.filter((t) => t.type === "INCOME"),
+      (t) => t.amount,
+    );
 
-    const expenseLastWeek = lastWeekTransactions
-      .filter((t) => t.type === "EXPENSE")
-      .reduce((sum, t) => sum + t.amount, 0);
+    const expenseLastWeek = sumMoney(
+      lastWeekTransactions.filter((t) => t.type === "EXPENSE"),
+      (t) => t.amount,
+    );
 
     const goals = await prisma.goal.findMany({
       where: {
@@ -78,19 +86,10 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    const totalGoalTarget = goals.reduce(
-      (sum, goal) => sum + goal.targetAmount,
-      0,
-    );
-    const totalGoalCurrent = goals.reduce(
-      (sum, goal) => sum + goal.currentAmount,
-      0,
-    );
+    const totalGoalTarget = sumMoney(goals, (goal) => goal.targetAmount);
+    const totalGoalCurrent = sumMoney(goals, (goal) => goal.currentAmount);
 
-    const savingsProgress =
-      totalGoalTarget > 0
-        ? Math.round((totalGoalCurrent / totalGoalTarget) * 100)
-        : 0;
+    const savingsProgress = percent(totalGoalCurrent, totalGoalTarget);
 
     const budgets = await prisma.budget.findMany({
       where: {
@@ -104,14 +103,8 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    const totalBudgetLimit = budgets.reduce(
-      (sum, budget) => sum + budget.limit,
-      0,
-    );
-    const totalBudgetSpent = budgets.reduce(
-      (sum, budget) => sum + budget.spent,
-      0,
-    );
+    const totalBudgetLimit = sumMoney(budgets, (budget) => budget.limit);
+    const totalBudgetSpent = sumMoney(budgets, (budget) => budget.spent);
 
     return NextResponse.json({
       summary: {
@@ -119,6 +112,7 @@ export async function GET(request: NextRequest) {
         totalExpense,
         totalIncome,
         goal: totalGoalTarget,
+        savings: totalGoalCurrent,
         savingsProgress,
         revenueLastWeek,
         expenseLastWeek,

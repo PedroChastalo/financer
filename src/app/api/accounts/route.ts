@@ -1,7 +1,8 @@
+import { auth } from "@/lib/auth";
+import { round2, sumMoney } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 
 const createAccountSchema = z.object({
   name: z.string().min(1, "Nome é obrigatório"),
@@ -35,7 +36,56 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(accounts);
+    const enriched = await Promise.all(
+      accounts.map(async (acc) => {
+        if (acc.type !== "CREDIT_CARD") return acc;
+
+        const now = new Date();
+        const closingDay = acc.closingDay || 4;
+        let periodStart: Date;
+        let periodEnd: Date;
+
+        if (now.getDate() <= closingDay) {
+          periodStart = new Date(
+            now.getFullYear(),
+            now.getMonth() - 1,
+            closingDay + 1,
+          );
+          periodEnd = new Date(now.getFullYear(), now.getMonth(), closingDay);
+        } else {
+          periodStart = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            closingDay + 1,
+          );
+          periodEnd = new Date(
+            now.getFullYear(),
+            now.getMonth() + 1,
+            closingDay,
+          );
+        }
+
+        const txs = await prisma.transaction.findMany({
+          where: {
+            accountId: acc.id,
+            date: { gte: periodStart, lte: periodEnd },
+          },
+        });
+
+        const expense = sumMoney(
+          txs.filter((t) => t.type === "EXPENSE"),
+          (t) => t.amount,
+        );
+        const income = sumMoney(
+          txs.filter((t) => t.type === "INCOME"),
+          (t) => t.amount,
+        );
+
+        return { ...acc, balance: round2(income - expense) };
+      }),
+    );
+
+    return NextResponse.json(enriched);
   } catch (error) {
     console.error("Erro ao buscar contas:", error);
     return NextResponse.json(
@@ -67,7 +117,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: "Dados inválidos", details: error.errors },
+        { error: "Dados inválidos", details: error.issues },
         { status: 400 },
       );
     }

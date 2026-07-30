@@ -1,7 +1,9 @@
+import { auth } from "@/lib/auth";
+import { balanceDelta } from "@/lib/balance";
+import { splitInstallments, sum } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 
 const createTransactionSchema = z.object({
   accountId: z.string(),
@@ -30,37 +32,50 @@ export async function GET(request: NextRequest) {
     const category = searchParams.get("category");
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
+    const page = Math.max(1, Number(searchParams.get("page")) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, Number(searchParams.get("limit")) || 50),
+    );
 
-    const transactions = await prisma.transaction.findMany({
-      where: {
-        userId: session.user.id,
-        ...(accountId && { accountId }),
-        ...(type && { type: type as "INCOME" | "EXPENSE" }),
-        ...(category && { category }),
-        ...(startDate &&
-          endDate && {
-            date: {
-              gte: new Date(startDate),
-              lte: new Date(endDate),
+    const where = {
+      userId: session.user.id,
+      ...(accountId && { accountId }),
+      ...(type && { type: type as "INCOME" | "EXPENSE" }),
+      ...(category && { category }),
+      ...(startDate &&
+        endDate && {
+          date: {
+            gte: new Date(startDate),
+            lte: new Date(endDate),
+          },
+        }),
+    };
+
+    const [transactions, total] = await Promise.all([
+      prisma.transaction.findMany({
+        where,
+        include: {
+          account: {
+            select: {
+              id: true,
+              name: true,
+              type: true,
+              color: true,
             },
-          }),
-      },
-      include: {
-        account: {
-          select: {
-            id: true,
-            name: true,
-            type: true,
-            color: true,
           },
         },
-      },
-      orderBy: {
-        date: "desc",
-      },
-    });
+        orderBy: { date: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.transaction.count({ where }),
+    ]);
 
-    return NextResponse.json(transactions);
+    return NextResponse.json({
+      data: transactions,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    });
   } catch (error) {
     console.error("Erro ao buscar transações:", error);
     return NextResponse.json(
@@ -95,43 +110,65 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const transaction = await prisma.transaction.create({
-      data: {
-        ...validatedData,
-        date: new Date(validatedData.date),
-        userId: session.user.id,
-      },
-      include: {
-        account: {
-          select: {
-            id: true,
-            name: true,
-            type: true,
-            color: true,
+    const totalInstallments = validatedData.installments || 1;
+    const baseDate = new Date(validatedData.date);
+    // core-03: input `amount` = valor total da compra; distribui em parcelas
+    // com os centavos batendo (soma das parcelas === total, sem sumir centavo).
+    const parts = splitInstallments(validatedData.amount, totalInstallments);
+    // core-05: saldo reflete o TOTAL criado (respeitando CREDIT_CARD via balanceDelta).
+    const delta = balanceDelta(account.type, validatedData.type, sum(parts));
+
+    // core-02: criar todas as parcelas + ajustar saldo de forma ATÔMICA.
+    const transactions = await prisma.$transaction(async (tx) => {
+      const created = [];
+      for (let i = 0; i < totalInstallments; i++) {
+        const installmentDate = new Date(baseDate);
+        installmentDate.setMonth(installmentDate.getMonth() + i);
+
+        const row = await tx.transaction.create({
+          data: {
+            accountId: validatedData.accountId,
+            type: validatedData.type,
+            amount: parts[i],
+            description:
+              totalInstallments > 1
+                ? `${validatedData.description} (${i + 1}/${totalInstallments})`
+                : validatedData.description,
+            category: validatedData.category,
+            date: installmentDate,
+            status: validatedData.status,
+            installments: totalInstallments > 1 ? totalInstallments : null,
+            currentInstallment: totalInstallments > 1 ? i + 1 : null,
+            notes: validatedData.notes,
+            userId: session.user.id,
           },
-        },
-      },
+          include: {
+            account: {
+              select: { id: true, name: true, type: true, color: true },
+            },
+          },
+        });
+        created.push(row);
+      }
+
+      if (delta !== 0) {
+        await tx.financeAccount.update({
+          where: { id: validatedData.accountId },
+          data: { balance: { increment: delta } },
+        });
+      }
+
+      return created;
     });
 
-    const balanceChange =
-      validatedData.type === "INCOME"
-        ? validatedData.amount
-        : -validatedData.amount;
-
-    await prisma.financeAccount.update({
-      where: { id: validatedData.accountId },
-      data: {
-        balance: {
-          increment: balanceChange,
-        },
-      },
-    });
-
-    return NextResponse.json(transaction, { status: 201 });
+    return NextResponse.json(
+      totalInstallments > 1 ? transactions : transactions[0],
+      { status: 201 },
+    );
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: "Dados inválidos", details: error },
+        { error: "Dados inválidos", details: error.issues },
         { status: 400 },
       );
     }

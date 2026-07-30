@@ -1,30 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSession } from "@/lib/auth-client";
 import {
   BalanceHeader,
   BottomNav,
   GoalProgress,
   SavingsCard,
-  type Transaction,
   TransactionList,
 } from "@/modules/dashboard/components";
+import type { Transaction } from "@/shared/types";
+import { useEffect, useState } from "react";
 
 interface FinanceData {
   totalBalance: number;
   totalExpense: number;
   goal: number;
+  savings: number;
   savingsProgress: number;
   revenueLastWeek: number;
   expenseLastWeek: number;
 }
 
 export default function Dashboard() {
+  const { data: session } = useSession();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [financeData, setFinanceData] = useState<FinanceData>({
     totalBalance: 0,
     totalExpense: 0,
     goal: 0,
+    savings: 0,
     savingsProgress: 0,
     revenueLastWeek: 0,
     expenseLastWeek: 0,
@@ -50,10 +54,8 @@ export default function Dashboard() {
     loadDashboardData();
   }, []);
 
-  const percentage =
-    financeData.goal > 0
-      ? Math.round((financeData.totalExpense / financeData.goal) * 100)
-      : 0;
+  // qw-04: progresso da meta = quanto já foi poupado ÷ alvo (não despesa ÷ meta)
+  const percentage = financeData.savingsProgress;
 
   return (
     <div className="min-h-screen bg-[#0f0520] relative overflow-hidden">
@@ -71,12 +73,13 @@ export default function Dashboard() {
 
       <div className="relative z-10">
         <BalanceHeader
+          userName={session?.user?.name || ""}
           totalBalance={financeData.totalBalance}
           totalExpense={financeData.totalExpense}
         />
 
         <GoalProgress
-          current={financeData.totalExpense}
+          current={financeData.savings}
           goal={financeData.goal}
           percentage={percentage}
         />

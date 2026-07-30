@@ -1,7 +1,8 @@
+import { auth } from "@/lib/auth";
+import { sumMoney } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 
 const createBudgetSchema = z.object({
   accountId: z.string().optional(),
@@ -46,7 +47,24 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json(budgets);
+    const enriched = await Promise.all(
+      budgets.map(async (budget) => {
+        const txs = await prisma.transaction.findMany({
+          where: {
+            userId: session.user.id,
+            type: "EXPENSE",
+            category: budget.category,
+            date: { gte: budget.startDate, lte: budget.endDate },
+            ...(budget.accountId && { accountId: budget.accountId }),
+          },
+          select: { amount: true },
+        });
+        const spent = sumMoney(txs, (t) => t.amount);
+        return { ...budget, spent };
+      }),
+    );
+
+    return NextResponse.json(enriched);
   } catch (error) {
     console.error("Erro ao buscar orçamentos:", error);
     return NextResponse.json(
@@ -106,7 +124,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: "Dados inválidos", details: error },
+        { error: "Dados inválidos", details: error.issues },
         { status: 400 },
       );
     }
