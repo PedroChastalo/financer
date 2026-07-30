@@ -384,7 +384,9 @@ export default function ImportPage() {
 
                   {transactions.map((tx, i) => (
                     <div
-                      key={`${tx.date}-${tx.description}-${i}`}
+                      // key estável pelo índice: usar campos editáveis (date/description)
+                      // remontava a linha a cada tecla e o input perdia o foco.
+                      key={i}
                       className="flex items-center gap-3 p-3 rounded-xl bg-purple-900/20 border border-purple-500/10"
                     >
                       <div className="shrink-0">

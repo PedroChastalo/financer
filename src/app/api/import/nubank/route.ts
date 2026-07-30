@@ -29,10 +29,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // sec: teto de tamanho (Route Handlers não têm o limite de body do Pages Router).
+    const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB
+    if (file.size > MAX_PDF_BYTES) {
+      return NextResponse.json(
+        { error: "PDF muito grande (máximo 5 MB)" },
+        { status: 413 },
+      );
+    }
+
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const result = await pdfParse(buffer);
-    const text: string = result.text;
+    // Trunca antes de mandar ao LLM (controla custo de tokens do Gemini).
+    const text: string = (result.text as string).slice(0, 200_000);
 
     let transactions;
     let parser: "llm" | "regex" = "llm";

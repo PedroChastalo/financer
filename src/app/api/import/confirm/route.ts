@@ -1,16 +1,11 @@
 import { auth } from "@/lib/auth";
+import { addMonths } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
-}
-
-function addMonths(date: Date, months: number): Date {
-  const d = new Date(date);
-  d.setMonth(d.getMonth() + months);
-  return d;
 }
 
 const transactionSchema = z.object({
@@ -60,6 +55,11 @@ export async function POST(request: NextRequest) {
 
         for (const tx of transactions) {
           const txDate = new Date(`${tx.date}T12:00:00.000Z`);
+          // B2: data inválida (ex.: parser sem data) não pode derrubar o lote inteiro.
+          if (Number.isNaN(txDate.getTime())) {
+            skipped++;
+            continue;
+          }
           const amount = round2(tx.amount);
 
           const startOfDay = new Date(txDate);

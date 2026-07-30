@@ -20,8 +20,10 @@ function formatCurrency(cents: number): string {
 }
 
 function parseToCents(display: string): number {
+  const negative = display.includes("-");
   const digits = display.replace(/\D/g, "");
-  return Number.parseInt(digits || "0", 10);
+  const cents = Number.parseInt(digits || "0", 10);
+  return negative ? -cents : cents;
 }
 
 export function CurrencyInput({

@@ -124,7 +124,12 @@ export async function parseWithLLM(
   }
 
   return parsed.transactions
-    .filter((t) => t.amount > 0 && t.date && t.description)
+    .filter(
+      (t) =>
+        t.amount > 0 &&
+        /^\d{4}-\d{2}-\d{2}$/.test(t.date) &&
+        Boolean(t.description),
+    )
     .map((t) => ({
       date: t.date,
       description: t.description,

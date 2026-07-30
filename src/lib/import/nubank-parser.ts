@@ -51,8 +51,10 @@ function parseAmount(raw: string): number {
   return Math.abs(Number.parseFloat(cleaned));
 }
 
+// Flag `m` (multiline): `^`/`$` casam por linha. Sem ela, `.test(textoInteiro)`
+// nunca encontrava o cabeçalho de data e roteava tudo para o parser errado.
 const DATE_HEADER_REGEX =
-  /^(\d{1,2})\s+(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\s+(\d{4})$/i;
+  /^(\d{1,2})\s+(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)\s+(\d{4})$/im;
 
 const SKIP_PATTERNS = [
   /^total de entradas/i,
