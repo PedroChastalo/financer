@@ -15,32 +15,42 @@ export type AccountType =
   | "INVESTMENT"
   | "CASH";
 export type TxType = "INCOME" | "EXPENSE";
+export type TxStatus = "PENDING" | "COMPLETED" | "CANCELLED";
 
 /**
  * Delta que uma transação aplica no saldo da conta.
  * - Cartão de crédito NÃO afeta o saldo (a fatura é calculada à parte).
+ * - Só transações COMPLETED movem o saldo (PENDING/CANCELLED = 0). É a regra
+ *   única que faz POST, import e `computeBalance` concordarem (review M4).
  * - INCOME soma, EXPENSE subtrai.
  */
 export function balanceDelta(
   accountType: AccountType,
   txType: TxType,
   amount: Money,
+  status: TxStatus = "COMPLETED",
 ): number {
   if (accountType === "CREDIT_CARD") return 0;
+  if (status !== "COMPLETED") return 0;
   const value = round2(amount);
   return txType === "INCOME" ? value : -value;
 }
 
 /**
  * Saldo correto de uma conta a partir das suas transações (fonte da verdade).
- * Usado para reconciliar após import ou quando o saldo denormalizado divergir.
+ * Conta só as COMPLETED (via balanceDelta). Usado para reconciliar.
  */
 export function computeBalance(
   accountType: AccountType,
-  transactions: readonly { type: TxType; amount: Money }[],
+  transactions: readonly { type: TxType; amount: Money; status?: TxStatus }[],
 ): number {
   const cents = transactions.reduce(
-    (acc, t) => acc + Math.round(balanceDelta(accountType, t.type, t.amount) * 100),
+    (acc, t) =>
+      acc +
+      Math.round(
+        balanceDelta(accountType, t.type, t.amount, t.status ?? "COMPLETED") *
+          100,
+      ),
     0,
   );
   return cents / 100;

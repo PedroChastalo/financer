@@ -116,8 +116,13 @@ export async function POST(request: NextRequest) {
     // core-03: input `amount` = valor total da compra; distribui em parcelas
     // com os centavos batendo (soma das parcelas === total, sem sumir centavo).
     const parts = splitInstallments(validatedData.amount, totalInstallments);
-    // core-05: saldo reflete o TOTAL criado (respeitando CREDIT_CARD via balanceDelta).
-    const delta = balanceDelta(account.type, validatedData.type, sum(parts));
+    // core-05: saldo reflete o total (respeita CREDIT_CARD e status via balanceDelta).
+    const delta = balanceDelta(
+      account.type,
+      validatedData.type,
+      sum(parts),
+      validatedData.status,
+    );
 
     // core-02: criar todas as parcelas + ajustar saldo de forma ATÔMICA.
     const transactions = await prisma.$transaction(async (tx) => {

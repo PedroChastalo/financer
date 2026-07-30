@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { balanceDelta } from "@/lib/balance";
+import { serializeMoney } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 
 const updateTransactionSchema = z.object({
@@ -54,7 +55,7 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(transaction);
+    return NextResponse.json(serializeMoney(transaction, ["amount"]));
   } catch (error) {
     console.error("Erro ao buscar transação:", error);
     return NextResponse.json(
@@ -116,19 +117,22 @@ export async function PATCH(
 
     const newType = validatedData.type ?? transaction.type;
     const newAmount = validatedData.amount ?? transaction.amount;
+    const newStatus = validatedData.status ?? transaction.status;
     const balanceAffected =
       validatedData.amount !== undefined ||
       validatedData.type !== undefined ||
-      validatedData.accountId !== undefined;
+      validatedData.accountId !== undefined ||
+      validatedData.status !== undefined;
 
     // core-02: reverte o efeito antigo e aplica o novo de forma ATÔMICA,
-    // respeitando CREDIT_CARD via balanceDelta (que retorna 0 para cartão).
+    // respeitando CREDIT_CARD e status via balanceDelta (0 para cartão/não-COMPLETED).
     const updatedTransaction = await prisma.$transaction(async (tx) => {
       if (balanceAffected) {
         const oldDelta = balanceDelta(
           transaction.account.type,
           transaction.type,
           transaction.amount,
+          transaction.status,
         );
         if (oldDelta !== 0) {
           await tx.financeAccount.update({
@@ -136,7 +140,12 @@ export async function PATCH(
             data: { balance: { increment: -oldDelta } },
           });
         }
-        const newDelta = balanceDelta(targetAccountType, newType, newAmount);
+        const newDelta = balanceDelta(
+          targetAccountType,
+          newType,
+          newAmount,
+          newStatus,
+        );
         if (newDelta !== 0) {
           await tx.financeAccount.update({
             where: { id: targetAccountId },
@@ -204,11 +213,12 @@ export async function DELETE(
       );
     }
 
-    // core-05: reverte o efeito no saldo respeitando CREDIT_CARD; core-02: atômico.
+    // core-05: reverte o efeito no saldo (respeita CREDIT_CARD e status); core-02: atômico.
     const delta = balanceDelta(
       transaction.account.type,
       transaction.type,
       transaction.amount,
+      transaction.status,
     );
 
     await prisma.$transaction(async (tx) => {
