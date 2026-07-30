@@ -30,7 +30,7 @@ export function BalanceHeader({
       <div className="flex justify-between items-start mb-6">
         <div>
           <h1 className="text-2xl font-bold text-white">
-            Olá, {userName || "Usuário"}
+            Olá, {userName}
           </h1>
           <p className="text-purple-300/70 text-sm">{getGreeting()}</p>
         </div>

@@ -1,17 +1,24 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { BottomNav } from "@/modules/dashboard/components";
-import { AddGoalModal, GoalCard } from "@/modules/goals/components";
+import {
+  AddGoalModal,
+  EditGoalModal,
+  GoalCard,
+} from "@/modules/goals/components";
 import type { CreateGoalInput, Goal } from "@/shared/types";
+import { motion } from "framer-motion";
+import { Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 export default function GoalsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [goals, setGoals] = useState<Goal[]>([]);
 
@@ -33,18 +40,74 @@ export default function GoalsPage() {
   const handleCreateGoal = async (data: CreateGoalInput) => {
     setIsLoading(true);
     try {
+      const payload = {
+        ...data,
+        deadline: data.deadline
+          ? new Date(data.deadline).toISOString()
+          : undefined,
+      };
       const response = await fetch("/api/goals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
 
       if (!response.ok) throw new Error("Erro ao criar meta");
 
       await loadGoals();
       setIsModalOpen(false);
+      toast.success("Meta criada com sucesso!");
     } catch (error) {
       console.error("Erro ao criar meta:", error);
+      toast.error("Erro ao criar meta");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEditGoal = (goal: Goal) => {
+    setEditingGoal(goal);
+    setIsEditModalOpen(true);
+  };
+
+  const handleAddAmount = (goal: Goal) => {
+    setEditingGoal(goal);
+    setIsEditModalOpen(true);
+  };
+
+  const handleSaveGoal = async (id: string, data: Partial<Goal>) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`/api/goals/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) throw new Error("Erro ao editar meta");
+      await loadGoals();
+      setIsEditModalOpen(false);
+      setEditingGoal(null);
+      toast.success("Meta atualizada!");
+    } catch (error) {
+      console.error("Erro ao editar meta:", error);
+      toast.error("Erro ao editar meta");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDeleteGoal = async (id: string) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`/api/goals/${id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Erro ao excluir meta");
+      await loadGoals();
+      setIsEditModalOpen(false);
+      setEditingGoal(null);
+      toast.success("Meta excluída!");
+    } catch (error) {
+      console.error("Erro ao excluir meta:", error);
+      toast.error("Erro ao excluir meta");
     } finally {
       setIsLoading(false);
     }
@@ -159,8 +222,8 @@ export default function GoalsPage() {
                   key={goal.id}
                   goal={goal}
                   index={index}
-                  onEdit={(g) => console.log("Editar", g)}
-                  onAddAmount={(g) => console.log("Adicionar", g)}
+                  onEdit={handleEditGoal}
+                  onAddAmount={handleAddAmount}
                 />
               ))}
             </div>
@@ -172,6 +235,15 @@ export default function GoalsPage() {
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
         onSave={handleCreateGoal}
+        isLoading={isLoading}
+      />
+
+      <EditGoalModal
+        open={isEditModalOpen}
+        onOpenChange={setIsEditModalOpen}
+        goal={editingGoal}
+        onSave={handleSaveGoal}
+        onDelete={handleDeleteGoal}
         isLoading={isLoading}
       />
 

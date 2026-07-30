@@ -1,5 +1,14 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { Account, AccountType } from "@/shared/types";
 import { motion } from "framer-motion";
 import {
   CreditCard,
@@ -10,15 +19,6 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import type { Account, AccountType } from "@/shared/types";
 
 interface AccountCardProps {
   account: Account;
@@ -26,7 +26,7 @@ interface AccountCardProps {
   index?: number;
   onEdit?: (account: Account) => void;
   onArchive?: (account: Account) => void;
-  onAdjustBalance?: (account: Account) => void;
+  onDelete?: (account: Account) => void;
 }
 
 const iconMap: Record<string, LucideIcon> = {
@@ -41,7 +41,7 @@ const typeLabels: Record<AccountType, string> = {
   CHECKING: "Conta Corrente",
   SAVINGS: "Poupança",
   CASH: "Dinheiro",
-  CREDIT: "Cartão de Crédito",
+  CREDIT_CARD: "Cartão de Crédito",
   INVESTMENT: "Investimento",
 };
 
@@ -51,7 +51,7 @@ export function AccountCard({
   index = 0,
   onEdit,
   onArchive,
-  onAdjustBalance,
+  onDelete,
 }: AccountCardProps) {
   const Icon = iconMap[account.icon] || Wallet;
 
@@ -105,15 +105,15 @@ export function AccountCard({
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="text-white hover:bg-purple-500/20"
-                onClick={() => onAdjustBalance?.(account)}
-              >
-                Ajustar saldo
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="text-red-400 hover:bg-red-500/20"
                 onClick={() => onArchive?.(account)}
               >
                 Arquivar
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="text-red-400 hover:bg-red-500/20"
+                onClick={() => onDelete?.(account)}
+              >
+                Excluir
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -122,7 +122,7 @@ export function AccountCard({
           <div className="space-y-2">
             <div>
               <p className="text-xs text-purple-300/60 mb-1">
-                {account.type === "CREDIT" ? "Fatura Atual" : "Saldo"}
+                {account.type === "CREDIT_CARD" ? "Fatura Atual" : "Saldo"}
               </p>
               <p
                 className={`text-2xl font-bold ${
@@ -135,7 +135,7 @@ export function AccountCard({
               </p>
             </div>
 
-            {account.type === "CREDIT" && account.creditLimit && (
+            {account.type === "CREDIT_CARD" && account.creditLimit && (
               <div className="pt-3 border-t border-purple-500/20">
                 <div className="flex justify-between text-xs text-purple-300/60 mb-1">
                   <span>Limite disponível</span>

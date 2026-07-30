@@ -76,10 +76,10 @@ model FinanceAccount {
   user         User          @relation("UserFinanceAccounts", fields: [userId], references: [id], onDelete: Cascade)
   name         String
   type         AccountType
-  balance      Float         @default(0)
+  balance      Decimal       @default(0) @db.Decimal(12, 2)
   color        String
   icon         String?
-  creditLimit  Float?
+  creditLimit  Decimal?      @db.Decimal(12, 2)
   closingDay   Int?
   dueDay       Int?
   isArchived   Boolean       @default(false)
@@ -106,7 +106,7 @@ model Transaction {
   accountId          String
   account            FinanceAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
   type               TransactionType
-  amount             Float
+  amount             Decimal       @db.Decimal(12, 2)
   description        String
   category           String
   date               DateTime
@@ -140,8 +140,8 @@ model Budget {
   accountId      String?
   account        FinanceAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
   category       String
-  limit          Float
-  spent          Float           @default(0)
+  limit          Decimal       @db.Decimal(12, 2)
+  spent          Decimal       @default(0) @db.Decimal(12, 2)
   period         BudgetPeriod    @default(MONTHLY)
   alertThreshold Int             @default(80)
   startDate      DateTime
@@ -165,8 +165,8 @@ model Goal {
   userId        String
   name          String
   description   String?
-  targetAmount  Float
-  currentAmount Float      @default(0)
+  targetAmount  Decimal    @db.Decimal(12, 2)
+  currentAmount Decimal    @default(0) @db.Decimal(12, 2)
   deadline      DateTime?
   status        GoalStatus @default(IN_PROGRESS)
   icon          String?
@@ -182,6 +182,47 @@ enum GoalStatus {
   IN_PROGRESS
   COMPLETED
   CANCELLED
+}
+
+model Category {
+  id        String          @id @default(cuid())
+  userId    String
+  name      String
+  type      TransactionType
+  icon      String?
+  color     String?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([userId, name, type])
+  @@index([userId])
+  @@map("category")
+}
+
+model RecurringTransaction {
+  id          String          @id @default(cuid())
+  userId      String
+  accountId   String
+  type        TransactionType
+  amount      Decimal     @db.Decimal(12, 2)
+  description String
+  category    String
+  frequency   RecurrenceFrequency
+  dayOfMonth  Int?
+  isActive    Boolean         @default(true)
+  nextRunDate DateTime
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([userId])
+  @@index([nextRunDate])
+  @@map("recurring_transaction")
+}
+
+enum RecurrenceFrequency {
+  WEEKLY
+  MONTHLY
+  YEARLY
 }
 
 model Verification {

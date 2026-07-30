@@ -1,8 +1,7 @@
 "use client";
 
-import { TrendingDown, TrendingUp } from "lucide-react";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -21,17 +20,25 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { CreateTransactionInput, TransactionType } from "@/shared/types";
+import { TrendingDown, TrendingUp } from "lucide-react";
+import { useState } from "react";
 
 interface AddTransactionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (data: CreateTransactionInput) => Promise<void>;
   accounts?: { id: string; name: string }[];
+  customCategories?: { income: string[]; expense: string[] };
   isLoading?: boolean;
 }
 
-const incomeCategories = ["Salário", "Freelance", "Investimentos", "Outros"];
-const expenseCategories = [
+const defaultIncomeCategories = [
+  "Salário",
+  "Freelance",
+  "Investimentos",
+  "Outros",
+];
+const defaultExpenseCategories = [
   "Alimentação",
   "Transporte",
   "Moradia",
@@ -46,6 +53,7 @@ export function AddTransactionModal({
   onOpenChange,
   onSave,
   accounts = [],
+  customCategories,
   isLoading = false,
 }: AddTransactionModalProps) {
   const [type, setType] = useState<TransactionType>("EXPENSE");
@@ -61,6 +69,12 @@ export function AddTransactionModal({
     installments: 1,
   });
 
+  const incomeCategories = customCategories?.income.length
+    ? customCategories.income
+    : defaultIncomeCategories;
+  const expenseCategories = customCategories?.expense.length
+    ? customCategories.expense
+    : defaultExpenseCategories;
   const categories = type === "INCOME" ? incomeCategories : expenseCategories;
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -116,19 +130,10 @@ export function AddTransactionModal({
             <form onSubmit={handleSubmit} className="space-y-6">
               <div>
                 <Label className="text-base text-purple-200">Valor</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={formData.amount || ""}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      amount: parseFloat(e.target.value) || 0,
-                    })
-                  }
-                  placeholder="0.00"
+                <CurrencyInput
+                  value={formData.amount || 0}
+                  onValueChange={(v) => setFormData({ ...formData, amount: v })}
                   className="bg-purple-900/40 border-purple-500/30 text-white placeholder:text-purple-400/50 mt-2 text-3xl h-16 text-center font-bold"
-                  required
                   autoFocus
                   disabled={isLoading}
                 />
@@ -259,7 +264,7 @@ export function AddTransactionModal({
                   type="button"
                   variant="outline"
                   onClick={() => onOpenChange(false)}
-                  className="flex-1 border-purple-500/30 text-purple-200 hover:bg-purple-500/20 h-12"
+                  className="flex-1 border-purple-500/30 text-purple-300 hover:bg-purple-500/20 h-12"
                   disabled={isLoading}
                 >
                   Cancelar

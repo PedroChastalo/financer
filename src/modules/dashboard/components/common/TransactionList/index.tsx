@@ -1,67 +1,93 @@
 "use client";
 
+import type { Transaction } from "@/shared/types";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Banknote,
-  Briefcase,
-  Car,
+  BookOpen,
+  Bus,
   ChevronLeft,
   ChevronRight,
   Coffee,
+  Gamepad2,
+  Heart,
   Home,
   type LucideIcon,
+  Repeat,
   ShoppingCart,
   TrendingDown,
   TrendingUp,
-  Zap,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-
-export interface Transaction {
-  id: number;
-  title: string;
-  date: string;
-  category: string;
-  type: string;
-  amount: number;
-  isIncome: boolean;
-}
 
 interface TransactionListProps {
   transactions?: Transaction[];
 }
 
-const iconMap: Record<string, LucideIcon> = {
-  salary: Banknote,
-  groceries: ShoppingCart,
-  rent: Home,
-  work: Briefcase,
-  food: Coffee,
-  transport: Car,
-  utilities: Zap,
-  default: Banknote,
+const categoryIconMap: Record<string, LucideIcon> = {
+  Alimentação: Coffee,
+  Transporte: Bus,
+  Moradia: Home,
+  Saúde: Heart,
+  Lazer: Gamepad2,
+  Educação: BookOpen,
+  Assinaturas: Repeat,
+  Salário: Banknote,
+  Freelance: Banknote,
+  Investimentos: TrendingUp,
+  Outros: ShoppingCart,
 };
 
-const categoryColors: Record<string, string> = {
-  salary: "from-cyan-500/30 to-cyan-600/20 border-cyan-500/30",
-  groceries: "from-orange-500/30 to-orange-600/20 border-orange-500/30",
-  rent: "from-blue-500/30 to-blue-600/20 border-blue-500/30",
-  work: "from-purple-500/30 to-purple-600/20 border-purple-500/30",
-  food: "from-yellow-500/30 to-yellow-600/20 border-yellow-500/30",
-  transport: "from-indigo-500/30 to-indigo-600/20 border-indigo-500/30",
-  utilities: "from-red-500/30 to-red-600/20 border-red-500/30",
-  default: "from-purple-500/30 to-purple-600/20 border-purple-500/30",
+const categoryColorMap: Record<string, { bg: string; text: string }> = {
+  Alimentação: {
+    bg: "from-orange-500/30 to-orange-600/20 border-orange-500/30",
+    text: "text-orange-400",
+  },
+  Transporte: {
+    bg: "from-indigo-500/30 to-indigo-600/20 border-indigo-500/30",
+    text: "text-indigo-400",
+  },
+  Moradia: {
+    bg: "from-blue-500/30 to-blue-600/20 border-blue-500/30",
+    text: "text-blue-400",
+  },
+  Saúde: {
+    bg: "from-red-500/30 to-red-600/20 border-red-500/30",
+    text: "text-red-400",
+  },
+  Lazer: {
+    bg: "from-pink-500/30 to-pink-600/20 border-pink-500/30",
+    text: "text-pink-400",
+  },
+  Educação: {
+    bg: "from-emerald-500/30 to-emerald-600/20 border-emerald-500/30",
+    text: "text-emerald-400",
+  },
+  Assinaturas: {
+    bg: "from-violet-500/30 to-violet-600/20 border-violet-500/30",
+    text: "text-violet-400",
+  },
+  Salário: {
+    bg: "from-cyan-500/30 to-cyan-600/20 border-cyan-500/30",
+    text: "text-cyan-400",
+  },
+  Freelance: {
+    bg: "from-teal-500/30 to-teal-600/20 border-teal-500/30",
+    text: "text-teal-400",
+  },
+  Investimentos: {
+    bg: "from-green-500/30 to-green-600/20 border-green-500/30",
+    text: "text-green-400",
+  },
+  Outros: {
+    bg: "from-purple-500/30 to-purple-600/20 border-purple-500/30",
+    text: "text-purple-400",
+  },
 };
 
-const iconColors: Record<string, string> = {
-  salary: "text-cyan-400",
-  groceries: "text-orange-400",
-  rent: "text-blue-400",
-  work: "text-purple-400",
-  food: "text-yellow-400",
-  transport: "text-indigo-400",
-  utilities: "text-red-400",
-  default: "text-purple-400",
+const defaultColor = {
+  bg: "from-purple-500/30 to-purple-600/20 border-purple-500/30",
+  text: "text-purple-400",
 };
 
 const months = [
@@ -97,11 +123,11 @@ export function TransactionList({ transactions }: TransactionListProps) {
 
   const monthlyTotals = useMemo(() => {
     const income = filteredTransactions
-      .filter((t) => t.isIncome)
+      .filter((t) => t.type === "INCOME")
       .reduce((sum, t) => sum + t.amount, 0);
 
     const expenses = filteredTransactions
-      .filter((t) => !t.isIncome)
+      .filter((t) => t.type === "EXPENSE")
       .reduce((sum, t) => sum + t.amount, 0);
 
     return { income, expenses, balance: income - expenses };
@@ -127,12 +153,7 @@ export function TransactionList({ transactions }: TransactionListProps) {
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    return `${String(date.getHours()).padStart(2, "0")}:${String(
-      date.getMinutes(),
-    ).padStart(2, "0")} - ${date.getDate()} ${months[date.getMonth()].slice(
-      0,
-      3,
-    )}`;
+    return `${date.getDate()} ${months[date.getMonth()].slice(0, 3)} ${date.getFullYear()}`;
   };
 
   return (
@@ -243,11 +264,11 @@ export function TransactionList({ transactions }: TransactionListProps) {
         ) : (
           <AnimatePresence mode="wait">
             {filteredTransactions.map((transaction, index) => {
-              const Icon = iconMap[transaction.category] || iconMap.default;
-              const colorClass =
-                categoryColors[transaction.category] || categoryColors.default;
-              const iconColor =
-                iconColors[transaction.category] || iconColors.default;
+              const isIncome = transaction.type === "INCOME";
+              const Icon =
+                categoryIconMap[transaction.category] || ShoppingCart;
+              const colors =
+                categoryColorMap[transaction.category] || defaultColor;
 
               return (
                 <motion.div
@@ -255,7 +276,7 @@ export function TransactionList({ transactions }: TransactionListProps) {
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 20 }}
-                  transition={{ delay: index * 0.1 }}
+                  transition={{ delay: index * 0.05 }}
                   className="group"
                 >
                   <div className="relative rounded-2xl overflow-hidden">
@@ -264,35 +285,28 @@ export function TransactionList({ transactions }: TransactionListProps) {
 
                     <div className="relative p-4 flex items-center gap-4">
                       <div
-                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${colorClass} border flex items-center justify-center`}
+                        className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${colors.bg} border flex items-center justify-center`}
                       >
-                        <Icon className={`w-5 h-5 ${iconColor}`} />
+                        <Icon className={`w-5 h-5 ${colors.text}`} />
                       </div>
 
-                      <div className="flex-1">
-                        <h3 className="text-white font-semibold">
-                          {transaction.title}
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-white font-semibold truncate">
+                          {transaction.description}
                         </h3>
                         <p className="text-purple-300/60 text-xs">
-                          {formatDate(transaction.date)}
+                          {formatDate(transaction.date)} ·{" "}
+                          {transaction.category}
                         </p>
                       </div>
-
-                      <div className="text-purple-300/60 text-sm px-3">
-                        {transaction.type}
-                      </div>
-
-                      <div className="w-px h-8 bg-purple-500/30" />
 
                       <div className="min-w-[100px] text-right">
                         <p
                           className={`font-bold text-lg ${
-                            transaction.isIncome
-                              ? "text-cyan-400"
-                              : "text-red-400"
+                            isIncome ? "text-cyan-400" : "text-red-400"
                           }`}
                         >
-                          {transaction.isIncome ? "" : "-"}R${" "}
+                          {isIncome ? "+" : "-"}R${" "}
                           {transaction.amount?.toLocaleString("pt-BR", {
                             minimumFractionDigits: 2,
                           })}

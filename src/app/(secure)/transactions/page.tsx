@@ -1,15 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Filter,
-  Plus,
-  Search,
-  X,
-} from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -19,16 +9,30 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { getAllCategories } from "@/lib/categories";
 import { BottomNav } from "@/modules/dashboard/components";
 import {
   AddTransactionModal,
   TransactionItem,
 } from "@/modules/transactions/components";
 import type {
+  Category,
   CreateTransactionInput,
   Transaction,
   TransactionFilters,
 } from "@/shared/types";
+import { motion } from "framer-motion";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileUp,
+  Filter,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 const months = [
   "Janeiro",
@@ -45,21 +49,14 @@ const months = [
   "Dezembro",
 ];
 
-const categories = [
-  "Alimentação",
-  "Transporte",
-  "Moradia",
-  "Saúde",
-  "Assinaturas",
-  "Salário",
-  "Freelance",
-  "Lazer",
-];
+const defaultCategories = getAllCategories();
 
 export default function TransactionsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
+  const [userCategories, setUserCategories] = useState<Category[]>([]);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [filters, setFilters] = useState<TransactionFilters>({
@@ -69,8 +66,55 @@ export default function TransactionsPage() {
   });
 
   useEffect(() => {
+    loadAccounts();
+    loadCategories();
+  }, []);
+
+  useEffect(() => {
     loadTransactions();
   }, [selectedMonth, selectedYear]);
+
+  const loadAccounts = async () => {
+    try {
+      const response = await fetch("/api/accounts");
+      if (!response.ok) return;
+      const data = await response.json();
+      setAccounts(
+        data.map((a: { id: string; name: string }) => ({
+          id: a.id,
+          name: a.name,
+        })),
+      );
+    } catch (error) {
+      console.error("Erro ao carregar contas:", error);
+    }
+  };
+
+  const loadCategories = async () => {
+    try {
+      const response = await fetch("/api/categories");
+      if (!response.ok) return;
+      const data = await response.json();
+      setUserCategories(data);
+    } catch (error) {
+      console.error("Erro ao carregar categorias:", error);
+    }
+  };
+
+  const customCategories = useMemo(() => {
+    const income = userCategories
+      .filter((c) => c.type === "INCOME")
+      .map((c) => c.name);
+    const expense = userCategories
+      .filter((c) => c.type === "EXPENSE")
+      .map((c) => c.name);
+    return { income, expense };
+  }, [userCategories]);
+
+  const allCategoryNames = useMemo(() => {
+    const custom = [...customCategories.income, ...customCategories.expense];
+    return custom.length > 0 ? custom : defaultCategories;
+  }, [customCategories]);
 
   const loadTransactions = async () => {
     try {
@@ -82,11 +126,11 @@ export default function TransactionsPage() {
         endDate: endDate.toISOString(),
       });
 
-      const response = await fetch(`/api/transactions?${params}`);
+      const response = await fetch(`/api/transactions?${params}&limit=100`);
       if (!response.ok) throw new Error("Erro ao carregar transações");
 
-      const data = await response.json();
-      setTransactions(data);
+      const json = await response.json();
+      setTransactions(json.data ?? json);
     } catch (error) {
       console.error("Erro ao carregar transações:", error);
     }
@@ -122,20 +166,42 @@ export default function TransactionsPage() {
   const handleCreateTransaction = async (data: CreateTransactionInput) => {
     setIsLoading(true);
     try {
+      const payload = {
+        ...data,
+        date: new Date(data.date).toISOString(),
+      };
       const response = await fetch("/api/transactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
 
       if (!response.ok) throw new Error("Erro ao criar transação");
 
       await loadTransactions();
       setIsModalOpen(false);
+      toast.success("Transação criada com sucesso!");
     } catch (error) {
       console.error("Erro ao criar transação:", error);
+      toast.error("Erro ao criar transação");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleDeleteTransaction = async (transaction: Transaction) => {
+    if (!window.confirm("Tem certeza que deseja excluir esta transação?"))
+      return;
+    try {
+      const response = await fetch(`/api/transactions/${transaction.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("Erro ao excluir transação");
+      await loadTransactions();
+      toast.success("Transação excluída!");
+    } catch (error) {
+      console.error("Erro ao excluir transação:", error);
+      toast.error("Erro ao excluir transação");
     }
   };
 
@@ -191,13 +257,24 @@ export default function TransactionsPage() {
                 Visualize e gerencie suas movimentações
               </p>
             </div>
-            <Button
-              onClick={() => setIsModalOpen(true)}
-              className="bg-gradient-to-r from-purple-600 to-purple-500 mt-4 md:mt-0"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Nova Transação
-            </Button>
+            <div className="flex gap-2 mt-4 md:mt-0">
+              <a href="/import">
+                <Button
+                  variant="outline"
+                  className="border-purple-500/30 text-purple-300 hover:bg-purple-500/10"
+                >
+                  <FileUp className="w-4 h-4 mr-2" />
+                  Importar
+                </Button>
+              </a>
+              <Button
+                onClick={() => setIsModalOpen(true)}
+                className="bg-gradient-to-r from-purple-600 to-purple-500"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Nova Transação
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -312,7 +389,7 @@ export default function TransactionsPage() {
                     <SelectItem value="all" className="text-white">
                       Todas
                     </SelectItem>
-                    {categories.map((cat) => (
+                    {allCategoryNames.map((cat) => (
                       <SelectItem key={cat} value={cat} className="text-white">
                         {cat}
                       </SelectItem>
@@ -381,7 +458,7 @@ export default function TransactionsPage() {
                   key={transaction.id}
                   transaction={transaction}
                   index={index}
-                  onClick={(t) => console.log("Click", t)}
+                  onClick={handleDeleteTransaction}
                 />
               ))
             )}
@@ -393,7 +470,8 @@ export default function TransactionsPage() {
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
         onSave={handleCreateTransaction}
-        accounts={[]}
+        accounts={accounts}
+        customCategories={customCategories}
         isLoading={isLoading}
       />
 

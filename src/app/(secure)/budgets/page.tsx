@@ -1,17 +1,24 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { AddBudgetModal, BudgetCard } from "@/modules/budgets/components";
+import {
+  AddBudgetModal,
+  BudgetCard,
+  EditBudgetModal,
+} from "@/modules/budgets/components";
 import { BottomNav } from "@/modules/dashboard/components";
 import type { Budget, CreateBudgetInput } from "@/shared/types";
+import { motion } from "framer-motion";
+import { Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 
 export default function BudgetsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [budgets, setBudgets] = useState<Budget[]>([]);
 
@@ -43,8 +50,53 @@ export default function BudgetsPage() {
 
       await loadBudgets();
       setIsModalOpen(false);
+      toast.success("Orçamento criado com sucesso!");
     } catch (error) {
       console.error("Erro ao criar orçamento:", error);
+      toast.error("Erro ao criar orçamento");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleClickBudget = (budget: Budget) => {
+    setEditingBudget(budget);
+    setIsEditModalOpen(true);
+  };
+
+  const handleSaveBudget = async (id: string, data: Partial<Budget>) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`/api/budgets/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) throw new Error("Erro ao editar orçamento");
+      await loadBudgets();
+      setIsEditModalOpen(false);
+      setEditingBudget(null);
+      toast.success("Orçamento atualizado!");
+    } catch (error) {
+      console.error("Erro ao editar orçamento:", error);
+      toast.error("Erro ao editar orçamento");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDeleteBudget = async (id: string) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`/api/budgets/${id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Erro ao excluir orçamento");
+      await loadBudgets();
+      setIsEditModalOpen(false);
+      setEditingBudget(null);
+      toast.success("Orçamento excluído!");
+    } catch (error) {
+      console.error("Erro ao excluir orçamento:", error);
+      toast.error("Erro ao excluir orçamento");
     } finally {
       setIsLoading(false);
     }
@@ -166,7 +218,7 @@ export default function BudgetsPage() {
                   key={budget.id}
                   budget={budget}
                   index={index}
-                  onClick={(b) => console.log("Click", b)}
+                  onClick={handleClickBudget}
                 />
               ))}
             </div>
@@ -178,6 +230,15 @@ export default function BudgetsPage() {
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
         onSave={handleCreateBudget}
+        isLoading={isLoading}
+      />
+
+      <EditBudgetModal
+        open={isEditModalOpen}
+        onOpenChange={setIsEditModalOpen}
+        budget={editingBudget}
+        onSave={handleSaveBudget}
+        onDelete={handleDeleteBudget}
         isLoading={isLoading}
       />
 

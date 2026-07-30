@@ -1,34 +1,31 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Eye, EyeOff, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AccountCard, AddAccountModal } from "@/modules/accounts/components";
+import { fetcher } from "@/lib/swr";
+import {
+  AccountCard,
+  AddAccountModal,
+  EditAccountModal,
+} from "@/modules/accounts/components";
 import { BottomNav } from "@/modules/dashboard/components";
 import type { Account, CreateAccountInput } from "@/shared/types";
+import { motion } from "framer-motion";
+import { Eye, EyeOff, Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import useSWR from "swr";
 
 export default function AccountsPage() {
   const [hideBalances, setHideBalances] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-
-  useEffect(() => {
-    loadAccounts();
-  }, []);
-
-  const loadAccounts = async () => {
-    try {
-      const response = await fetch("/api/accounts");
-      if (!response.ok) throw new Error("Erro ao carregar contas");
-      const data = await response.json();
-      setAccounts(data);
-    } catch (error) {
-      console.error("Erro ao carregar contas:", error);
-    }
-  };
+  const { data: accounts = [], mutate } = useSWR<Account[]>(
+    "/api/accounts",
+    fetcher,
+  );
 
   const handleCreateAccount = async (data: CreateAccountInput) => {
     setIsLoading(true);
@@ -41,46 +38,87 @@ export default function AccountsPage() {
 
       if (!response.ok) throw new Error("Erro ao criar conta");
 
-      await loadAccounts();
+      await mutate();
       setIsModalOpen(false);
+      toast.success("Conta criada com sucesso!");
     } catch (error) {
       console.error("Erro ao criar conta:", error);
+      toast.error("Erro ao criar conta");
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleEditAccount = async (account: Account) => {
-    console.log("Editar conta:", account);
+  const handleEditAccount = (account: Account) => {
+    setEditingAccount(account);
+    setIsEditModalOpen(true);
+  };
+
+  const handleSaveAccount = async (id: string, data: Partial<Account>) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`/api/accounts/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) throw new Error("Erro ao editar conta");
+      await mutate();
+      setIsEditModalOpen(false);
+      setEditingAccount(null);
+      toast.success("Conta atualizada!");
+    } catch (error) {
+      console.error("Erro ao editar conta:", error);
+      toast.error("Erro ao editar conta");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleArchiveAccount = async (account: Account) => {
+    if (!window.confirm("Tem certeza que deseja arquivar esta conta?")) return;
     try {
       const response = await fetch(`/api/accounts/${account.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isArchived: true }),
       });
-
       if (!response.ok) throw new Error("Erro ao arquivar conta");
-
-      await loadAccounts();
+      await mutate();
+      toast.success("Conta arquivada!");
     } catch (error) {
       console.error("Erro ao arquivar conta:", error);
+      toast.error("Erro ao arquivar conta");
     }
   };
 
-  const handleAdjustBalance = async (account: Account) => {
-    console.log("Ajustar saldo:", account);
+  const handleDeleteAccount = async (account: Account) => {
+    if (
+      !window.confirm(
+        "Tem certeza que deseja excluir esta conta? Todas as transações associadas serão removidas.",
+      )
+    )
+      return;
+    try {
+      const response = await fetch(`/api/accounts/${account.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("Erro ao excluir conta");
+      await mutate();
+      toast.success("Conta excluída!");
+    } catch (error) {
+      console.error("Erro ao excluir conta:", error);
+      toast.error("Erro ao excluir conta");
+    }
   };
 
   const totalBalance = accounts
-    .filter((acc) => acc.type !== "CREDIT")
+    .filter((acc) => acc.type !== "CREDIT_CARD")
     .reduce((sum, acc) => sum + acc.balance, 0);
 
   const creditUsed = Math.abs(
     accounts
-      .filter((acc) => acc.type === "CREDIT")
+      .filter((acc) => acc.type === "CREDIT_CARD")
       .reduce((sum, acc) => sum + acc.balance, 0),
   );
 
@@ -153,7 +191,10 @@ export default function AccountsPage() {
                       : `R$ ${formatCurrency(totalBalance)}`}
                   </p>
                   <p className="text-sm text-purple-300/60 mt-1">
-                    {accounts.filter((acc) => acc.type !== "CREDIT").length}{" "}
+                    {
+                      accounts.filter((acc) => acc.type !== "CREDIT_CARD")
+                        .length
+                    }{" "}
                     contas ativas
                   </p>
                 </CardContent>
@@ -213,7 +254,7 @@ export default function AccountsPage() {
                   index={index}
                   onEdit={handleEditAccount}
                   onArchive={handleArchiveAccount}
-                  onAdjustBalance={handleAdjustBalance}
+                  onDelete={handleDeleteAccount}
                 />
               ))}
             </div>
@@ -225,6 +266,14 @@ export default function AccountsPage() {
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
         onSave={handleCreateAccount}
+        isLoading={isLoading}
+      />
+
+      <EditAccountModal
+        open={isEditModalOpen}
+        onOpenChange={setIsEditModalOpen}
+        account={editingAccount}
+        onSave={handleSaveAccount}
         isLoading={isLoading}
       />
 

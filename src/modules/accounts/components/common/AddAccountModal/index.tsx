@@ -1,14 +1,7 @@
 "use client";
 
-import {
-  CreditCard,
-  DollarSign,
-  PiggyBank,
-  TrendingUp,
-  Wallet,
-} from "lucide-react";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import {
   Dialog,
   DialogContent,
@@ -25,6 +18,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { AccountType, CreateAccountInput } from "@/shared/types";
+import {
+  CreditCard,
+  DollarSign,
+  PiggyBank,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+import { useState } from "react";
 
 interface AddAccountModalProps {
   open: boolean;
@@ -41,7 +42,7 @@ const accountTypes: {
   { value: "CHECKING", label: "Conta Corrente", icon: Wallet },
   { value: "SAVINGS", label: "Poupança", icon: PiggyBank },
   { value: "CASH", label: "Dinheiro", icon: DollarSign },
-  { value: "CREDIT", label: "Cartão de Crédito", icon: CreditCard },
+  { value: "CREDIT_CARD", label: "Cartão de Crédito", icon: CreditCard },
   { value: "INVESTMENT", label: "Investimento", icon: TrendingUp },
 ];
 
@@ -148,17 +149,9 @@ export function AddAccountModal({
 
             <div>
               <Label className="text-base text-purple-200">Saldo Inicial</Label>
-              <Input
-                type="number"
-                step="0.01"
-                value={formData.balance || ""}
-                onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    balance: parseFloat(e.target.value) || 0,
-                  })
-                }
-                placeholder="0.00"
+              <CurrencyInput
+                value={formData.balance || 0}
+                onValueChange={(v) => setFormData({ ...formData, balance: v })}
                 className="bg-purple-900/40 border-purple-500/30 text-white placeholder:text-purple-400/50 mt-2 h-12 text-lg"
                 disabled={isLoading}
               />
@@ -187,7 +180,7 @@ export function AddAccountModal({
             </div>
           </div>
 
-          {formData.type === "CREDIT" && (
+          {formData.type === "CREDIT_CARD" && (
             <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl p-4 space-y-4">
               <h3 className="text-sm font-medium text-purple-200 mb-3">
                 Informações do Cartão de Crédito
@@ -197,17 +190,11 @@ export function AddAccountModal({
                   <Label className="text-sm text-purple-200">
                     Limite do Cartão
                   </Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={formData.creditLimit || ""}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        creditLimit: parseFloat(e.target.value) || undefined,
-                      })
+                  <CurrencyInput
+                    value={formData.creditLimit || 0}
+                    onValueChange={(v) =>
+                      setFormData({ ...formData, creditLimit: v || undefined })
                     }
-                    placeholder="5000.00"
                     className="bg-purple-900/40 border-purple-500/30 text-white mt-2 h-11"
                     disabled={isLoading}
                   />
@@ -261,7 +248,7 @@ export function AddAccountModal({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="flex-1 border-purple-500/30 text-purple-200 hover:bg-purple-500/20 h-12"
+              className="flex-1 border-purple-500/30 text-purple-300 hover:bg-purple-500/20 h-12"
               disabled={isLoading}
             >
               Cancelar

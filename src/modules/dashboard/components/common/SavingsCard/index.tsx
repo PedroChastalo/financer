@@ -14,7 +14,7 @@ export function SavingsCard({
   revenueLastWeek,
   expenseLastWeek,
 }: SavingsCardProps) {
-  const progress = savingsProgress || 65;
+  const progress = savingsProgress || 0;
   const circumference = 2 * Math.PI * 45;
   const strokeDashoffset = circumference - (progress / 100) * circumference;
 

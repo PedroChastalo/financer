@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,7 +16,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DEFAULT_CATEGORIES } from "@/lib/categories";
 import type { CreateBudgetInput } from "@/shared/types";
+import { useState } from "react";
 
 interface AddBudgetModalProps {
   open: boolean;
@@ -26,15 +27,7 @@ interface AddBudgetModalProps {
   isLoading?: boolean;
 }
 
-const categories = [
-  "Alimentação",
-  "Transporte",
-  "Moradia",
-  "Saúde",
-  "Lazer",
-  "Educação",
-  "Assinaturas",
-];
+const categories = [...DEFAULT_CATEGORIES.EXPENSE];
 
 export function AddBudgetModal({
   open,
@@ -42,16 +35,34 @@ export function AddBudgetModal({
   onSave,
   isLoading = false,
 }: AddBudgetModalProps) {
-  const [formData, setFormData] = useState<CreateBudgetInput>({
-    category: "",
-    amount: 0,
-    alertThreshold: 80,
-  });
+  const [category, setCategory] = useState("");
+  const [limit, setLimit] = useState(0);
+  const [alertThreshold, setAlertThreshold] = useState(80);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    await onSave(formData);
-    setFormData({ category: "", amount: 0, alertThreshold: 80 });
+    const now = new Date();
+    const startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    const endDate = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      0,
+      23,
+      59,
+      59,
+    );
+
+    await onSave({
+      category,
+      limit,
+      alertThreshold,
+      period: "MONTHLY",
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+    });
+    setCategory("");
+    setLimit(0);
+    setAlertThreshold(80);
     onOpenChange(false);
   };
 
@@ -70,10 +81,8 @@ export function AddBudgetModal({
           <div>
             <Label className="text-base text-purple-200">Categoria</Label>
             <Select
-              value={formData.category}
-              onValueChange={(value) =>
-                setFormData({ ...formData, category: value })
-              }
+              value={category}
+              onValueChange={setCategory}
               disabled={isLoading}
             >
               <SelectTrigger className="bg-purple-900/40 border-purple-500/30 text-white mt-2 h-12">
@@ -94,13 +103,8 @@ export function AddBudgetModal({
             <Input
               type="number"
               step="0.01"
-              value={formData.amount || ""}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  amount: parseFloat(e.target.value) || 0,
-                })
-              }
+              value={limit || ""}
+              onChange={(e) => setLimit(parseFloat(e.target.value) || 0)}
               placeholder="0.00"
               className="bg-purple-900/40 border-purple-500/30 text-white placeholder:text-purple-400/50 mt-2 text-3xl h-16 text-center font-bold"
               required
@@ -118,12 +122,9 @@ export function AddBudgetModal({
                 type="number"
                 min="1"
                 max="100"
-                value={formData.alertThreshold || 80}
+                value={alertThreshold}
                 onChange={(e) =>
-                  setFormData({
-                    ...formData,
-                    alertThreshold: parseInt(e.target.value) || 80,
-                  })
+                  setAlertThreshold(parseInt(e.target.value) || 80)
                 }
                 className="bg-purple-900/40 border-purple-500/30 text-white h-12 text-center text-lg font-semibold"
                 disabled={isLoading}
@@ -131,7 +132,7 @@ export function AddBudgetModal({
               <span className="text-2xl font-bold text-purple-300">%</span>
             </div>
             <p className="text-sm text-purple-300/60 mt-2">
-              Você será alertado ao gastar {formData.alertThreshold}% do limite
+              Você será alertado ao gastar {alertThreshold}% do limite
             </p>
           </div>
 
@@ -140,7 +141,7 @@ export function AddBudgetModal({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="flex-1 border-purple-500/30 text-purple-200 hover:bg-purple-500/20 h-12"
+              className="flex-1 border-purple-500/30 text-purple-300 hover:bg-purple-500/20 h-12"
               disabled={isLoading}
             >
               Cancelar

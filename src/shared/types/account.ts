@@ -2,7 +2,7 @@ export type AccountType =
   | "CHECKING"
   | "SAVINGS"
   | "CASH"
-  | "CREDIT"
+  | "CREDIT_CARD"
   | "INVESTMENT";
 
 export interface Account {

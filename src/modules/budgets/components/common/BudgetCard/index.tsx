@@ -1,9 +1,9 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { AlertTriangle, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Budget } from "@/shared/types";
+import { motion } from "framer-motion";
+import { AlertTriangle, TrendingUp } from "lucide-react";
 
 interface BudgetCardProps {
   budget: Budget;
@@ -12,7 +12,7 @@ interface BudgetCardProps {
 }
 
 export function BudgetCard({ budget, index = 0, onClick }: BudgetCardProps) {
-  const percentage = (budget.spent / budget.amount) * 100;
+  const percentage = budget.limit > 0 ? (budget.spent / budget.limit) * 100 : 0;
   const isNearLimit = percentage >= budget.alertThreshold;
   const isOverLimit = percentage >= 100;
 
@@ -50,14 +50,8 @@ export function BudgetCard({ budget, index = 0, onClick }: BudgetCardProps) {
               </CardTitle>
               <p className="text-sm text-purple-300/60 mt-1">Limite mensal</p>
             </div>
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{
-                backgroundColor: `${budget.color}30`,
-                border: `1px solid ${budget.color}50`,
-              }}
-            >
-              <TrendingUp className="w-5 h-5" style={{ color: budget.color }} />
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-purple-500/20 border border-purple-500/30">
+              <TrendingUp className="w-5 h-5 text-purple-400" />
             </div>
           </div>
         </CardHeader>
@@ -77,7 +71,7 @@ export function BudgetCard({ budget, index = 0, onClick }: BudgetCardProps) {
               <div className="text-right">
                 <p className="text-xs text-purple-300/60">Limite</p>
                 <p className="text-xl font-semibold text-purple-300">
-                  R$ {formatCurrency(budget.amount)}
+                  R$ {formatCurrency(budget.limit)}
                 </p>
               </div>
             </div>
@@ -96,7 +90,7 @@ export function BudgetCard({ budget, index = 0, onClick }: BudgetCardProps) {
                   {percentage.toFixed(1)}%
                 </span>
                 <span className="text-purple-300/60">
-                  R$ {formatCurrency(budget.amount - budget.spent)} restante
+                  R$ {formatCurrency(budget.limit - budget.spent)} restante
                 </span>
               </div>
               <div className="h-2 bg-purple-900/40 rounded-full overflow-hidden">

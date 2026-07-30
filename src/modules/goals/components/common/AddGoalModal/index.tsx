@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { CreateGoalInput } from "@/shared/types";
+import { useState } from "react";
 
 interface AddGoalModalProps {
   open: boolean;
@@ -182,7 +182,7 @@ export function AddGoalModal({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="flex-1 border-purple-500/30 text-purple-200 hover:bg-purple-500/20 h-12"
+              className="flex-1 border-purple-500/30 text-purple-300 hover:bg-purple-500/20 h-12"
               disabled={isLoading}
             >
               Cancelar
