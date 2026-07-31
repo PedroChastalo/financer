@@ -132,6 +132,19 @@ export async function syncPluggyAccount(
   return { accountId: account.id, name: account.name, created, skipped };
 }
 
+/** Sincroniza todas as contas vinculadas a um item Pluggy (usado por webhook). */
+export async function syncPluggyItem(itemId: string): Promise<SyncResult[]> {
+  const accounts = await prisma.financeAccount.findMany({
+    where: { pluggyItemId: itemId, isArchived: false },
+    select: { id: true },
+  });
+  const results: SyncResult[] = [];
+  for (const a of accounts) {
+    results.push(await syncPluggyAccount(a.id));
+  }
+  return results;
+}
+
 /** Sincroniza todas as contas Pluggy vinculadas de um usuário (ou de todos). */
 export async function syncAllPluggyAccounts(userId?: string): Promise<SyncResult[]> {
   const accounts = await prisma.financeAccount.findMany({
