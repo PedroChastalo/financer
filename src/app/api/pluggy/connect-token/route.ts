@@ -17,7 +17,12 @@ export async function POST(request: NextRequest) {
 
   try {
     const client = getPluggyClient();
-    const token = await client.createConnectToken();
+    // clientUserId: vincula a conexão ao usuário logado; avoidDuplicates evita
+    // conectar o mesmo banco duas vezes. (options é o 2º arg nesta versão do SDK.)
+    const token = await client.createConnectToken(undefined, {
+      clientUserId: session.user.id,
+      avoidDuplicates: true,
+    });
     return NextResponse.json({ accessToken: token.accessToken });
   } catch (error) {
     console.error("Erro ao criar connect token:", error);
