@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -39,7 +40,8 @@ export function PluggySyncButton({ onSynced }: Props) {
       disabled={loading}
       className="inline-flex items-center gap-2 rounded-xl border border-purple-500/30 bg-purple-900/20 px-4 py-2.5 text-sm font-semibold text-purple-200 transition hover:bg-purple-900/40 disabled:opacity-60"
     >
-      {loading ? "Sincronizando..." : "🔄 Sincronizar agora"}
+      <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+      {loading ? "Sincronizando..." : "Sincronizar"}
     </button>
   );
 }

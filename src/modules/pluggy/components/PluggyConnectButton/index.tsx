@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -64,7 +65,8 @@ export function PluggyConnectButton({ onLinked }: Props) {
         disabled={loading}
         className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-500 disabled:opacity-60"
       >
-        {loading ? "Abrindo..." : "🏦 Conectar banco (Open Finance)"}
+        <Plus className="h-4 w-4" />
+        {loading ? "Abrindo..." : "Conectar banco"}
       </button>
 
       {token && (

@@ -1,17 +1,21 @@
 "use client";
 
+import type { Transaction } from "@/shared/types";
 import { motion } from "framer-motion";
 import {
+  ArrowLeftRight,
   Banknote,
-  Briefcase,
+  BookOpen,
   Car,
   Coffee,
+  Gamepad2,
+  Heart,
   Home,
   type LucideIcon,
-  ShoppingCart,
-  Zap,
+  Repeat,
+  ShoppingBag,
+  TrendingUp,
 } from "lucide-react";
-import type { Transaction } from "@/shared/types";
 
 interface TransactionItemProps {
   transaction: Transaction;
@@ -19,53 +23,44 @@ interface TransactionItemProps {
   onClick?: (transaction: Transaction) => void;
 }
 
-const iconMap: Record<string, LucideIcon> = {
-  Banknote,
-  ShoppingCart,
-  Home,
-  Briefcase,
-  Coffee,
-  Car,
-  Zap,
+const categoryIcon: Record<string, LucideIcon> = {
+  Alimentação: Coffee,
+  Transporte: Car,
+  Moradia: Home,
+  Saúde: Heart,
+  Lazer: Gamepad2,
+  Educação: BookOpen,
+  Assinaturas: Repeat,
+  Salário: Banknote,
+  Investimento: TrendingUp,
+  Investimentos: TrendingUp,
+  Transferência: ArrowLeftRight,
+  Outros: ShoppingBag,
 };
 
-const categoryColors: Record<string, string> = {
-  Salário: "from-cyan-500/30 to-cyan-600/20 border-cyan-500/30",
-  Freelance: "from-purple-500/30 to-purple-600/20 border-purple-500/30",
-  Alimentação: "from-orange-500/30 to-orange-600/20 border-orange-500/30",
-  Moradia: "from-blue-500/30 to-blue-600/20 border-blue-500/30",
-  Transporte: "from-indigo-500/30 to-indigo-600/20 border-indigo-500/30",
-  Saúde: "from-teal-500/30 to-teal-600/20 border-teal-500/30",
-  Assinaturas: "from-pink-500/30 to-pink-600/20 border-pink-500/30",
-  Lazer: "from-purple-500/30 to-purple-600/20 border-purple-500/30",
-  default: "from-purple-500/30 to-purple-600/20 border-purple-500/30",
+const categoryStyle: Record<string, { bg: string; text: string }> = {
+  Alimentação: { bg: "from-orange-500/20 border-orange-500/25", text: "text-orange-300" },
+  Transporte: { bg: "from-indigo-500/20 border-indigo-500/25", text: "text-indigo-300" },
+  Moradia: { bg: "from-blue-500/20 border-blue-500/25", text: "text-blue-300" },
+  Saúde: { bg: "from-red-500/20 border-red-500/25", text: "text-red-300" },
+  Lazer: { bg: "from-pink-500/20 border-pink-500/25", text: "text-pink-300" },
+  Educação: { bg: "from-emerald-500/20 border-emerald-500/25", text: "text-emerald-300" },
+  Assinaturas: { bg: "from-violet-500/20 border-violet-500/25", text: "text-violet-300" },
+  Salário: { bg: "from-cyan-500/20 border-cyan-500/25", text: "text-cyan-300" },
+  Investimento: { bg: "from-green-500/20 border-green-500/25", text: "text-green-300" },
+  Investimentos: { bg: "from-green-500/20 border-green-500/25", text: "text-green-300" },
+  Transferência: { bg: "from-sky-500/20 border-sky-500/25", text: "text-sky-300" },
+  Outros: { bg: "from-slate-500/20 border-slate-500/25", text: "text-slate-300" },
 };
 
-const iconColors: Record<string, string> = {
-  Salário: "text-cyan-400",
-  Freelance: "text-purple-400",
-  Alimentação: "text-orange-400",
-  Moradia: "text-blue-400",
-  Transporte: "text-indigo-400",
-  Saúde: "text-teal-400",
-  Assinaturas: "text-pink-400",
-  Lazer: "text-purple-400",
-  default: "text-purple-400",
+const fallbackStyle = {
+  bg: "from-slate-500/20 border-slate-500/25",
+  text: "text-slate-300",
 };
 
 const months = [
-  "Janeiro",
-  "Fevereiro",
-  "Março",
-  "Abril",
-  "Maio",
-  "Junho",
-  "Julho",
-  "Agosto",
-  "Setembro",
-  "Outubro",
-  "Novembro",
-  "Dezembro",
+  "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+  "Jul", "Ago", "Set", "Out", "Nov", "Dez",
 ];
 
 export function TransactionItem({
@@ -73,19 +68,14 @@ export function TransactionItem({
   index = 0,
   onClick,
 }: TransactionItemProps) {
-  const colorClass =
-    categoryColors[transaction.category] || categoryColors.default;
-  const iconColor = iconColors[transaction.category] || iconColors.default;
-  const Icon = iconMap.Banknote;
+  const style = categoryStyle[transaction.category] ?? fallbackStyle;
+  const Icon =
+    categoryIcon[transaction.category] ??
+    (transaction.type === "INCOME" ? TrendingUp : ShoppingBag);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
-    return `${String(date.getHours()).padStart(2, "0")}:${String(
-      date.getMinutes(),
-    ).padStart(2, "0")} - ${date.getDate()} ${months[date.getMonth()].slice(
-      0,
-      3,
-    )}`;
+    return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
   };
 
   const formatCurrency = (value: number) =>
@@ -105,9 +95,9 @@ export function TransactionItem({
 
         <div className="relative p-4 flex items-center gap-4">
           <div
-            className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${colorClass} border flex items-center justify-center`}
+            className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${style.bg} to-transparent border flex items-center justify-center`}
           >
-            <Icon className={`w-5 h-5 ${iconColor}`} />
+            <Icon className={`w-5 h-5 ${style.text}`} />
           </div>
 
           <div className="flex-1 min-w-0">
@@ -115,12 +105,8 @@ export function TransactionItem({
               {transaction.description}
             </h3>
             <p className="text-purple-300/60 text-xs">
-              {formatDate(transaction.date)}
+              {formatDate(transaction.date)} · {transaction.category}
             </p>
-          </div>
-
-          <div className="text-purple-300/60 text-sm px-3 hidden sm:block">
-            {transaction.category}
           </div>
 
           <div className="w-px h-8 bg-purple-500/30 hidden sm:block" />
