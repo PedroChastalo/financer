@@ -51,7 +51,7 @@ export async function syncPluggyAccount(
 
   const parsed = txs.map((t) => ({
     fingerprint: `pluggy:${t.id}`,
-    type: mapPluggyTxType(t.type, t.amount) as TxType,
+    type: mapPluggyTxType(account.type, t.type, t.amount) as TxType,
     amount: round2(Math.abs(t.amount)),
     description: (t.description ?? "Transação").trim() || "Transação",
     date: new Date(t.date),
