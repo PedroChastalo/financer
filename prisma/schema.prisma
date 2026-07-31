@@ -73,10 +73,15 @@ model Account {
 model FinanceAccount {
   id           String        @id @default(cuid())
   userId       String
+  // workspaceId: reservado para tenancy futura (household). Inerte por ora.
+  workspaceId  String?
   user         User          @relation("UserFinanceAccounts", fields: [userId], references: [id], onDelete: Cascade)
   name         String
   type         AccountType
   balance      Decimal       @default(0) @db.Decimal(12, 2)
+  // openingBalance: saldo de abertura. balance = openingBalance + soma dos deltas
+  // das transações COMPLETED. Usado por reconcileAccount.
+  openingBalance Decimal     @default(0) @db.Decimal(12, 2)
   color        String
   icon         String?
   creditLimit  Decimal?      @db.Decimal(12, 2)
@@ -103,6 +108,7 @@ enum AccountType {
 model Transaction {
   id                 String            @id @default(cuid())
   userId             String
+  workspaceId        String?
   accountId          String
   account            FinanceAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
   type               TransactionType
@@ -113,13 +119,17 @@ model Transaction {
   status             TransactionStatus @default(COMPLETED)
   installments       Int?
   currentInstallment Int?
+  // fingerprint: chave de dedup determinística para imports (core-07). Null em
+  // lançamentos manuais (nulls são distintos no unique do Postgres).
+  fingerprint        String?
   notes              String?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
-  @@index([userId])
-  @@index([accountId])
-  @@index([date])
+  @@unique([accountId, fingerprint])
+  @@index([userId, date])
+  @@index([accountId, date])
+  @@index([userId, category, date])
   @@map("transaction")
 }
 
@@ -137,6 +147,7 @@ enum TransactionStatus {
 model Budget {
   id             String          @id @default(cuid())
   userId         String
+  workspaceId    String?
   accountId      String?
   account        FinanceAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
   category       String
@@ -163,6 +174,7 @@ enum BudgetPeriod {
 model Goal {
   id            String     @id @default(cuid())
   userId        String
+  workspaceId   String?
   name          String
   description   String?
   targetAmount  Decimal    @db.Decimal(12, 2)
@@ -187,6 +199,7 @@ enum GoalStatus {
 model Category {
   id        String          @id @default(cuid())
   userId    String
+  workspaceId String?
   name      String
   type      TransactionType
   icon      String?
@@ -202,6 +215,7 @@ model Category {
 model RecurringTransaction {
   id          String          @id @default(cuid())
   userId      String
+  workspaceId String?
   accountId   String
   type        TransactionType
   amount      Decimal     @db.Decimal(12, 2)

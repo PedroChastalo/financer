@@ -88,7 +88,9 @@ export async function GET(request: NextRequest) {
     );
 
     return NextResponse.json(
-      enriched.map((a) => serializeMoney(a, ["balance", "creditLimit"])),
+      enriched.map((a) =>
+        serializeMoney(a, ["balance", "openingBalance", "creditLimit"]),
+      ),
     );
   } catch (error) {
     console.error("Erro ao buscar contas:", error);
@@ -113,11 +115,16 @@ export async function POST(request: NextRequest) {
     const account = await prisma.financeAccount.create({
       data: {
         ...validatedData,
+        // saldo de abertura = saldo inicial informado (base do reconcile).
+        openingBalance: validatedData.balance,
         userId: session.user.id,
       },
     });
 
-    return NextResponse.json(account, { status: 201 });
+    return NextResponse.json(
+      serializeMoney(account, ["balance", "openingBalance", "creditLimit"]),
+      { status: 201 },
+    );
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
