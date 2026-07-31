@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import {
   ArrowLeftRight,
   Home,
+  Landmark,
   type LucideIcon,
   PieChart,
   Settings,
@@ -34,6 +35,12 @@ const tabs: Tab[] = [
   },
   { id: "budgets", icon: PieChart, label: "Orçamentos", href: "/budgets" },
   { id: "goals", icon: Target, label: "Metas", href: "/goals" },
+  {
+    id: "open-finance",
+    icon: Landmark,
+    label: "Banco",
+    href: "/open-finance",
+  },
   { id: "settings", icon: Settings, label: "Config", href: "/settings" },
 ];
 

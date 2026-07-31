@@ -28,6 +28,7 @@ export const config = {
     "/goals/:path*",
     "/settings/:path*",
     "/import/:path*",
+    "/open-finance/:path*",
     "/login",
     "/signup",
   ],

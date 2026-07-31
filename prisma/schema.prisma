@@ -88,6 +88,10 @@ model FinanceAccount {
   closingDay   Int?
   dueDay       Int?
   isArchived   Boolean       @default(false)
+  // Open Finance (Pluggy): vínculo com a conta bancária conectada.
+  pluggyItemId     String?
+  pluggyAccountId  String?   @unique
+  pluggyLastSyncAt DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   transactions Transaction[]
